@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  # Chaque branche de travail est testée à chaque push, et chaque PR vers main aussi.
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Enforce shared production infrastructure
+        run: bash scripts/check-production-compose.sh . docker-compose.prod.yml web smart-expense-f
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build

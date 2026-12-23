@@ -1,0 +1,17 @@
+# Secrets : seul .env.example est versionné.
+.env
+.env.*
+!.env.example
+
+# Dépendances et build Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Build Java (exclusion commune aux dépôts de l'équipe)
+target/
+
+# IDE
+.idea/
+.vscode/
