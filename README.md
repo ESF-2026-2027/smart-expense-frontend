@@ -44,6 +44,7 @@ Situation au 23 décembre 2026.
 - Le BFF `/depenses/api/kernel/…`, qui relaie vers le Kernel en ajoutant les identifiants de l'application.
 - Les clients Kernel génériques : auth, roles, organization, notification, file.
 - La CI GitHub Actions : vérification des types et build à chaque push.
+- L'accès au Kernel de développement : nos identifiants y sont acceptés.
 
 **Ce qui reste à faire** (détail dans le document de répartition, § 13)
 
@@ -54,8 +55,8 @@ Situation au 23 décembre 2026.
 - Les tests du front : aucun outil de test n'est encore installé.
 - Les règles de protection de la branche `main`, pas encore actives.
 
-Le Kernel refuse pour l'instant nos identifiants : la ClientApplication attend la validation de son
-administrateur (voir [§ 8](#8-kernel-bff-et-connexion)).
+Depuis le 23 décembre, le Kernel de développement accepte nos identifiants ; celui de production les
+refuse encore (voir [§ 8](#8-kernel-bff-et-connexion)).
 
 ## 2. Pile technique
 
@@ -116,8 +117,9 @@ Copy-Item .env.example .env.local       # PowerShell
 ```
 
 Next.js lit `.env.local` tout seul, en développement comme au build. Git l'ignore : ne le commitez
-jamais. Renseignez `KERNEL_API_KEY` avec la clé que P1 vous transmet en message privé ; les autres
-valeurs du modèle conviennent en local.
+jamais. Renseignez `KERNEL_API_KEY` avec la clé que P1 vous transmet en message privé, et vérifiez que
+`KERNEL_BASE_URL` vaut `https://kernel-core-dev.yowyob.com`, le seul Kernel où notre ClientApplication
+est validée. Les autres valeurs du modèle conviennent en local.
 
 Nommez-le bien `.env.local`, et non `.env`. `docker-compose.yml` lit `.env.local`, et `next build`
 recopie un fichier `.env` dans sa sortie `standalone`, donc dans l'image Docker.
@@ -140,8 +142,8 @@ curl -i http://localhost:3000/depenses/api/kernel/api/roles
 curl -i http://localhost:3000/depenses/api/kernel/oauth2/introspect
 ```
 
-La première requête traverse le BFF et revient du Kernel avec un `401` : c'est normal sans session
-utilisateur, et tant que la ClientApplication n'est pas validée. La seconde est refusée par le BFF
+La première requête traverse le BFF et revient du Kernel avec un `403` (« droits insuffisants pour
+cette action ») : c'est normal sans session utilisateur. La seconde est refusée par le BFF
 lui-même (`403`, `PATH_NOT_ALLOWED`), car ce chemin est hors de `KERNEL_ALLOWED_PATH_PREFIXES`. Sous
 Windows PowerShell, écrivez `curl.exe`, car `curl` seul y désigne `Invoke-WebRequest`.
 
@@ -155,7 +157,7 @@ Windows PowerShell, écrivez `curl.exe`, car `curl` seul y désigne `Invoke-WebR
 | `NEXT_PUBLIC_API_URL` | navigateur | Base des appels de `kernelFetch` : le BFF | `/depenses/api/kernel` | non |
 | `NEXT_PUBLIC_KERNEL_TENANT_ID` | navigateur | Tenant envoyé dans `X-Tenant-Id` | `11111111-1111-1111-1111-111111111111` (fictif) | non |
 | `NEXT_PUBLIC_KERNEL_CLIENT_ID` | navigateur | Identifiant public de l'application | `smart-expense-1a79fcc5` | non |
-| `KERNEL_BASE_URL` | BFF | Adresse du Kernel | `https://kernel-core.yowyob.com` | non |
+| `KERNEL_BASE_URL` | BFF | Adresse du Kernel | `https://kernel-core-dev.yowyob.com` | non |
 | `KERNEL_CLIENT_ID` | BFF | Identifiant envoyé dans `X-Client-Id` | `smart-expense-1a79fcc5` | non |
 | `KERNEL_API_KEY` | BFF | Clé envoyée dans `X-Api-Key` | vide, fournie par P1 | **oui** |
 | `KERNEL_TENANT_ID` | BFF | Tenant par défaut, si le navigateur n'en envoie pas | `11111111-1111-1111-1111-111111111111` (fictif) | non |
@@ -260,11 +262,13 @@ session. Sans cet en-tête, le BFF envoie `KERNEL_TENANT_ID`.
 
 L'adresse `kernel-dev.yowyob.com` n'existe pas : n'utilisez que celles du tableau.
 
-**État de l'accès au 23 décembre 2026.** Notre ClientApplication `smart-expense-1a79fcc5` attend la
-validation de l'administrateur du Kernel. D'ici là, le Kernel refuse nos identifiants (`401`), quelle
-que soit la requête. C'est attendu, ce n'est pas une erreur de configuration. P1 annoncera la
-validation et le Kernel, développement ou production, qui porte notre ClientApplication ;
-`KERNEL_BASE_URL` sera ajustée à ce moment-là.
+**État de l'accès au 23 décembre 2026.** L'administrateur du Kernel a validé notre ClientApplication
+`smart-expense-1a79fcc5` sur le Kernel de développement : c'est lui que vise `KERNEL_BASE_URL`. Le
+Kernel de production répond encore `401 invalid_client` ; il viendra avec le déploiement.
+
+Sans session utilisateur, le Kernel répond `403` (« droits insuffisants pour cette action ») : les
+écrans qui l'appellent attendent la connexion par SSO. Les endpoints liés à une organisation, comme
+ceux des notifications, exigent aussi l'en-tête `X-Organization-Id`, que le BFF relaie.
 
 **Connexion** : elle passe par le portail YowAuth. L'application n'a ni écran de connexion ni écran
 d'inscription. P8 ajoute au BFF les trois routes du contrat SSO et la session.
@@ -336,7 +340,9 @@ La clé Kernel reste côté serveur dans le BFF ; elle ne doit jamais porter le 
 | 404 sur http://localhost:3000 | L'application est servie sous `/depenses` | Ouvrir http://localhost:3000/depenses |
 | Port 3000 déjà pris | Une autre application l'utilise | `npm run dev -- -p 3001`, puis http://localhost:3001/depenses |
 | `npm ci` refuse : `package.json` et `package-lock.json` ne correspondent pas | Une dépendance a été modifiée sans le fichier de verrouillage | `npm install`, puis commiter les deux fichiers ensemble |
-| Kernel : `401` | Pas de session utilisateur, ClientApplication pas encore validée, ou clé erronée | Normal pour l'instant ; sinon vérifier `KERNEL_API_KEY` |
+| Kernel : `401` | `KERNEL_BASE_URL` vise le Kernel de production, ou clé erronée | Mettre `https://kernel-core-dev.yowyob.com` ; vérifier `KERNEL_API_KEY` |
+| Kernel : `403`, « droits insuffisants pour cette action » | Pas de session utilisateur | Normal tant que la connexion par SSO n'est pas écrite |
+| Kernel : `400`, « X-Organization-Id is required… » | Endpoint lié à une organisation | Envoyer l'en-tête `X-Organization-Id` |
 | BFF : `403`, `PATH_NOT_ALLOWED` | Chemin hors de `KERNEL_ALLOWED_PATH_PREFIXES` | Ajouter le préfixe du service à cette variable, si l'écran en a besoin |
 | BFF : `500`, et `ENOTFOUND` dans le terminal | `KERNEL_BASE_URL` erronée (`kernel-dev.yowyob.com` n'existe pas) | Utiliser une adresse du tableau du [§ 8](#8-kernel-bff-et-connexion) |
 | Une valeur `NEXT_PUBLIC_…` modifiée n'est pas prise en compte | Elle est figée au démarrage et au build | Relancer `npm run dev`, ou reconstruire |
