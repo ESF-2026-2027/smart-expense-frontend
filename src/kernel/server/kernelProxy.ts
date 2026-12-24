@@ -29,7 +29,7 @@ const FORWARDABLE_REQUEST_HEADERS = [
 const STRIPPED_RESPONSE_HEADERS = ["content-encoding", "content-length", "transfer-encoding", "connection"];
 
 function kernelBaseUrl(): string {
-  return (process.env.KERNEL_BASE_URL ?? "https://kernel-core.yowyob.com").replace(/\/$/, "");
+  return (process.env.KERNEL_BASE_URL ?? "https://kernel-core-dev.yowyob.com").replace(/\/$/, "");
 }
 
 function allowedPathPrefixes(): string[] {
