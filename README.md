@@ -43,7 +43,7 @@ Situation au 23 décembre 2026.
 - La page d'accueil générée, sur http://localhost:3000/depenses.
 - Le BFF `/depenses/api/kernel/…`, qui relaie vers le Kernel en ajoutant les identifiants de l'application.
 - Les clients Kernel génériques : auth, roles, organization, notification, file.
-- La CI GitHub Actions : vérification des types et build à chaque push.
+- La CI GitHub Actions : lint, vérification des types et build à chaque push, avec un rapport en cas d'échec ([§ 7](#7-commandes-et-intégration-continue)).
 - L'accès au Kernel de développement : nos identifiants y sont acceptés.
 
 **Ce qui reste à faire** (détail dans le document de répartition, § 13)
@@ -221,11 +221,11 @@ la session. N'importez jamais `src/kernel/server/` depuis un composant client.
 | `npm run dev` | Serveur de développement, avec rechargement à chaud | — |
 | `npm run typecheck` | Vérification TypeScript (`tsc --noEmit`) | oui |
 | `npm run build` | Build de production (sortie `standalone`) | oui |
-| `npm run lint` | ESLint | non : à lancer avant chaque pull request |
+| `npm run lint` | ESLint (`eslint .`) | oui |
 
 | Workflow | Déclenchement | Ce qu'il fait |
 | --- | --- | --- |
-| `ci.yml` (job `web`) | chaque push, sur toute branche ; chaque pull request vers `main` | Vérifie le contrat de `docker-compose.prod.yml`, puis lance `npm ci`, `npm run typecheck` et `npm run build` avec Node 22 |
+| `ci.yml` (job `web`) | chaque push, sur toute branche ; chaque pull request vers `main` | Vérifie le contrat de `docker-compose.prod.yml`, puis lance `npm ci`, `npm run lint`, `npm run typecheck` et `npm run build` avec Node 22 ; en cas d'échec, rapport et issue (ci-dessous) |
 | `docker-publish.yml` | push sur `main`, étiquette `v*.*.*`, ou lancement manuel | Construit l'image et la publie sur `ghcr.io/esf-2026-2027/smart-expense-frontend` (étiquettes `main` et `sha-…`) |
 | `deploy.yml` | lancement manuel seulement | Déploiement, en attente : le serveur et ses secrets ne sont pas prêts |
 
@@ -233,7 +233,33 @@ Pour rejouer la CI sur votre poste (sous Windows, depuis Git Bash) :
 
 ```bash
 bash scripts/check-production-compose.sh . docker-compose.prod.yml web smart-expense-f
-npm ci && npm run typecheck && npm run build
+npm ci && npm run lint && npm run typecheck && npm run build
+```
+
+### Quand la CI échoue
+
+La dernière étape de `ci.yml` lance `scripts/rapport-ci.mjs`. Il lit la sortie de chaque étape, gardée
+dans `ci-logs/`, puis :
+
+- écrit un rapport en tête de la page de l'exécution : l'étape en échec, les fichiers et les lignes en
+  cause, et ce qu'il faut faire ;
+- annote ces lignes, visibles dans l'onglet « Files changed » de la pull request ;
+- ouvre l'issue « CI en échec : &lt;branche&gt; », assignée à l'auteur du push et qui mentionne la personne
+  chargée du suivi de la CI (variable de dépôt `CI_MENTION`, `brice-10` par défaut) ; GitHub les prévient
+  tous les deux par e-mail ;
+- commente cette issue à chaque nouvel échec sur la même branche, et la ferme quand la branche repasse
+  au vert.
+
+La vérification des types tourne même quand le lint échoue : un seul push suffit pour voir les deux
+sortes d'erreurs. Les journaux restent téléchargeables 14 jours (artefact `journaux-ci`). Un nouveau
+push sur une branche annule l'exécution encore en cours sur cette branche, et une exécution s'arrête au
+bout de 20 minutes.
+
+Pour essayer le rapport sur votre poste, sans rien envoyer à GitHub :
+
+```bash
+mkdir -p ci-logs && npm run lint 2>&1 | tee ci-logs/lint.log
+ETAPES='{"lint":{"outcome":"failure"}}' STATUT_JOB=failure node scripts/rapport-ci.mjs --simulation
 ```
 
 ## 8. Kernel, BFF et connexion

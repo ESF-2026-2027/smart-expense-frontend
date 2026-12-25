@@ -12,6 +12,9 @@ out/
 # Build Java (exclusion commune aux dépôts de l'équipe)
 target/
 
+# Journaux de la CI, lus par scripts/rapport-ci.mjs
+ci-logs/
+
 # IDE
 .idea/
 .vscode/
