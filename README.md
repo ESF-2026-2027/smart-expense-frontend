@@ -85,10 +85,11 @@ Les versions sont figées : `.npmrc` enregistre toute nouvelle dépendance en ve
 
 Le backend n'est pas nécessaire pour l'instant : le frontend ne l'appelle pas encore.
 
-Les dépôts sont privés. Acceptez d'abord l'invitation à l'organisation `ESF-2026-2027`, reçue par
-e-mail ou visible sur https://github.com/ESF-2026-2027. Au premier `git clone`, Git Credential Manager
-ouvre le navigateur pour vous connecter à GitHub. Hors de Windows, utilisez un jeton d'accès personnel
-ou une clé SSH.
+Les dépôts sont publics : tout le monde peut les lire et les cloner. Pour y pousser une branche, il
+faut être membre de l'organisation `ESF-2026-2027` : acceptez d'abord l'invitation, reçue par e-mail
+ou visible sur https://github.com/ESF-2026-2027. Au premier `git push`, Git Credential Manager ouvre
+le navigateur pour vous connecter à GitHub. Hors de Windows, utilisez un jeton d'accès personnel ou une
+clé SSH. Tout ce qui est poussé est visible de tous : aucun secret ne doit entrer dans Git.
 
 ## 4. Installation pas à pas
 
@@ -362,7 +363,7 @@ La clé Kernel reste côté serveur dans le BFF ; elle ne doit jamais porter le 
 
 | Symptôme | Cause probable | Solution |
 | --- | --- | --- |
-| `Repository not found` au `git clone` | Invitation à l'organisation non acceptée | Accepter l'invitation sur https://github.com/ESF-2026-2027, ou la demander |
+| `Permission to ESF-2026-2027/… denied` (erreur 403) au `git push` | Invitation à l'organisation non acceptée, ou compte sans droit d'écriture | Accepter l'invitation sur https://github.com/ESF-2026-2027, ou demander l'accès à l'administrateur de l'organisation |
 | 404 sur http://localhost:3000 | L'application est servie sous `/depenses` | Ouvrir http://localhost:3000/depenses |
 | Port 3000 déjà pris | Une autre application l'utilise | `npm run dev -- -p 3001`, puis http://localhost:3001/depenses |
 | `npm ci` refuse : `package.json` et `package-lock.json` ne correspondent pas | Une dépendance a été modifiée sans le fichier de verrouillage | `npm install`, puis commiter les deux fichiers ensemble |
