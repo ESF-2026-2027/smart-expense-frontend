@@ -45,13 +45,16 @@ Situation au 23 décembre 2026.
 - Les clients Kernel génériques : auth, roles, organization, notification, file.
 - La CI GitHub Actions : lint, vérification des types et build à chaque push, avec un rapport en cas d'échec ([§ 7](#7-commandes-et-intégration-continue)).
 - L'accès au Kernel de développement : nos identifiants y sont acceptés.
+- Le thème et les composants communs ([§ 6](#6-organisation-du-code)).
+- En développement, la situation des budgets (`/depenses/budgets`) et les prévisions
+  (`/depenses/budgets/previsions`), avec le backend lancé en `SPRING_PROFILES_ACTIVE=local,bouchon,jeton-fictif`.
 
 **Ce qui reste à faire** (détail dans le document de répartition, § 13)
 
 - La connexion par YowAuth, la session, son rafraîchissement, la déconnexion et `proxy.ts` (lot E, P8).
-- Le relais vers notre API `smart-expense-api` (lot E).
-- Le thème, les composants communs et les écrans métier (P7, P8, puis chaque lot pour ses écrans).
-- TanStack Query et zod sont installés mais pas encore utilisés : aucun `QueryClientProvider` n'est monté.
+- Le relais vers notre API `smart-expense-api` (lot E). En attendant, `BACKEND_DIRECT_URL` relie `npm run dev`
+  au backend local ; à supprimer ensuite de `next.config.ts` et de `.env.example`.
+- Les autres écrans métier (P8, puis chaque lot pour ses écrans).
 - Les tests du front : aucun outil de test n'est encore installé.
 - Les règles de protection de la branche `main`, pas encore actives.
 
@@ -66,6 +69,8 @@ refuse encore (voir [§ 8](#8-kernel-bff-et-connexion)).
 | React | 19.3.1 | Interface |
 | TypeScript | 6.0.3 | Typage, en mode strict |
 | TanStack Query | 5.108.9 | Cache et état des appels (à brancher) |
+| Tailwind CSS | 4.3.5 | Styles, avec le thème de `src/theme/globals.css` |
+| Zustand | 5.1.1 | État d'interface seulement (`src/stores/`) |
 | zod | 4.6.7 | Validation des données (à brancher) |
 | ESLint | 9.39.5, avec `eslint-config-next` 16.5.3 | Règles Next.js et TypeScript |
 | Node.js | 22 | Version de la CI et de l'image Docker |
@@ -155,6 +160,7 @@ Windows PowerShell, écrivez `curl.exe`, car `curl` seul y désigne `Invoke-WebR
 | `APP_HOST` | production | Domaine servi par Traefik (`docker-compose.prod.yml`) | `demo.yowyob.com` | non |
 | `CONTAINER_NAME` | production | Nom du conteneur | `smart-expense-f` | non |
 | `NEXT_PUBLIC_API_URL` | navigateur | Base des appels de `kernelFetch` : le BFF | `/depenses/api/kernel` | non |
+| `BACKEND_DIRECT_URL` | serveur, `npm run dev` seulement | Backend appelé sans jeton, en attendant le relais (P8) | `http://localhost:8080` | non |
 | `NEXT_PUBLIC_KERNEL_TENANT_ID` | navigateur | Tenant envoyé dans `X-Tenant-Id` | `11111111-1111-1111-1111-111111111111` (fictif) | non |
 | `NEXT_PUBLIC_KERNEL_CLIENT_ID` | navigateur | Identifiant public de l'application | `smart-expense-1a79fcc5` | non |
 | `KERNEL_BASE_URL` | BFF | Adresse du Kernel | `https://kernel-core-dev.yowyob.com` | non |
@@ -184,8 +190,9 @@ app/                                  routes (App Router), toutes servies sous /
 └── api/kernel/[...path]/route.ts     BFF : /depenses/api/kernel/* vers le Kernel
 src/
 ├── features/                         un dossier par fonctionnalité (home/ pour l'accueil)
-├── components/                       composants partagés
-├── lib/                              utilitaires
+├── components/                       composants communs, à importer depuis @/components
+├── lib/                              utilitaires, dont montant.ts (montants en FCFA)
+├── stores/                           magasins Zustand : état d'interface seulement
 ├── kernel/
 │   ├── kernelClient.ts               kernelFetch : appel typé, délai de 10 s, erreur KernelApiError
 │   ├── generated/                    un client par service du Kernel
@@ -198,6 +205,21 @@ public/                               fichiers statiques
   préfixe tout seul ; `fetch`, `<img>` et `next/image` ne l'ajoutent pas : écrivez `/depenses/…`.
 - L'alias `@/` désigne `src/` : `import { organizationClient } from "@/kernel/generated";`.
 - L'arborescence définitive (celle-ci ou un dossier `shared/`) sera fixée par P8 au sprint 0.
+
+### Composants communs et thème
+
+Catalogue, avec `npm run dev` : http://localhost:3000/depenses/composants (404 en production).
+
+- **Composants** : `Bouton`, `Champ`, `ChampMontant`, `ChampListe`, `ChampTexte`, `Carte`, `Etiquette`,
+  `Jauge`, `Message`, `Montant`, `EtatVide`, `Chargement`. Exemple :
+  `import { Bouton, Montant } from "@/components";`.
+- **Couleurs** : utiliser celles du thème (`bg-marque`, `text-discret`, `bg-succes-clair`), jamais
+  celles de Tailwind (`bg-violet-600`). Elles se changent dans `src/theme/globals.css`.
+- **Montants** : `<Montant valeur={12500} />` pour afficher, `lireMontant` (`@/lib/montant`) pour lire une
+  saisie. Aucun calcul de budget dans le front : il vient du backend.
+- **Confirmation d'une action** : `useAvis` (`@/stores/avis`), par exemple
+  `ajouter("succes", "Dépense enregistrée")`.
+- P7 tient ces fichiers : lui demander un composant manquant plutôt que d'en créer un second.
 
 Appel au Kernel depuis le code du navigateur :
 
